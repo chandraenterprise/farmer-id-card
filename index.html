@@ -9,6 +9,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@600;700&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Free Tesseract.js OCR Engine for Scanned / Image-based PDFs -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --primary: #137333;
@@ -95,6 +98,62 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+    }
+
+    /* DRAG & DROP PDF ZONE */
+    .pdf-drop-zone {
+      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+      border: 2.5px dashed #059669;
+      border-radius: 12px;
+      padding: 20px 16px;
+      margin-bottom: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pdf-drop-zone:hover,
+    .pdf-drop-zone.drag-over {
+      background: #bbf7d0;
+      border-color: #064e3b;
+      transform: scale(1.01);
+    }
+
+    .pdf-drop-icon {
+      font-size: 32px;
+      margin-bottom: 6px;
+    }
+
+    .pdf-drop-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #064e3b;
+      margin-bottom: 4px;
+    }
+
+    .pdf-drop-sub {
+      font-size: 12px;
+      color: #047857;
+      margin-bottom: 10px;
+    }
+
+    .pdf-file-name {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #065f46;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 3px 10px;
+      border-radius: 6px;
+    }
+
+    .ocr-progress {
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #92400e;
+      display: none;
     }
 
     .template-box, .photo-adjust-box {
@@ -327,12 +386,30 @@
   <div class="header">
     <h1>AGRI STACK — FARMER PVC CARD GENERATOR</h1>
     <div class="creator-tag">Created by SANTU CHANDRA (9735351587)</div>
-    <p>Photo Zoom/Move & Quality Enhancer • Auto-Uppercase • 300 / 600 DPI PNG & PDF Export</p>
+    <p>Smart PDF & Image OCR Auto-Fill • Auto Photo Extraction • 300 / 600 DPI PNG & PDF Export</p>
   </div>
 
   <div class="container">
     <!-- LEFT PANEL: INPUTS -->
     <div class="panel">
+      <!-- DRAG & DROP + BROWSE PDF UPLOAD SECTION -->
+      <div class="section-title">
+        <span>০. Farmer Registration PDF আপলোড (Auto-Fill)</span>
+        <span id="pdfStatus" class="status-badge">Ready for PDF</span>
+      </div>
+
+      <div id="pdfDropZone" class="pdf-drop-zone" onclick="document.getElementById('farmerPdfInput').click()">
+        <div class="pdf-drop-icon">📄</div>
+        <div class="pdf-drop-title">এখানে Farmer PDF ফাইলটি টেনে এনে ছাড়ুন (Drag & Drop)</div>
+        <div class="pdf-drop-sub">অথবা কম্পিউটার থেকে ফাইল সিলেক্ট করতে নিচের বাটনে ক্লিক করুন (Text ও Scanned উভয় PDF সাপোর্ট করে)</div>
+        <button type="button" class="btn btn-primary" onclick="event.stopPropagation(); document.getElementById('farmerPdfInput').click()">
+          📂 Browse Farmer PDF
+        </button>
+        <input type="file" id="farmerPdfInput" accept="application/pdf,.pdf" style="display: none;" />
+        <div><span id="pdfFileName" class="pdf-file-name">কোনো পিডিএফ সিলেক্ট করা হয়নি</span></div>
+        <div id="ocrProgress" class="ocr-progress">⏳ পিডিএফ স্ক্যান করে লেখা পড়া হচ্ছে, কয়েক সেকেন্ড অপেক্ষা করুন...</div>
+      </div>
+
       <div class="section-title">
         <span>১. ব্ল্যাঙ্ক টেমপ্লেট আপলোড (Front & Back)</span>
         <span id="tplStatus" class="status-badge">GitHub Default Loaded</span>
@@ -361,7 +438,7 @@
 
       <div class="photo-adjust-box">
         <div class="form-group">
-          <label>Upload Customer Photo (নতুন ছবি আপলোড করুন)</label>
+          <label>Upload Customer Photo (অথবা আলাদা ছবি আপলোড করুন)</label>
           <input type="file" id="photoInput" accept="image/*" />
         </div>
 
@@ -402,7 +479,7 @@
       </div>
 
       <div class="section-title">
-        <span>৩. ফ্রন্ট সাইড কাস্টমার ডিটেইলস</span>
+        <span>৩. ফ্রন্ট সাইড কাস্টমার ডিটেইলস (এডিটযোগ্য)</span>
       </div>
 
       <div class="grid-2">
@@ -443,12 +520,12 @@
       </div>
 
       <div class="section-title" style="margin-top: 16px;">
-        <span>৪. ব্যাক সাইড ঠিকানা ও জমির বিবরণ</span>
+        <span>৪. ব্যাক সাইড ঠিকানা ও জমির বিবরণ (এডিটযোগ্য)</span>
       </div>
 
       <div class="form-group">
         <label>Full Address (সম্পূর্ণ ঠিকানা)</label>
-        <textarea id="address" rows="2" oninput="renderAll()">Madanmohanpur, Kotulpur, Bankura, West Bengal, 722141</textarea>
+        <textarea id="address" rows="2" oninput="renderAll()">SANTRA, MADANMOHANPUR, WEST BENGAL, BANKURA, Kotulpur, Madanmohan Pur, 722141</textarea>
       </div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -509,6 +586,10 @@
   <div id="hidden-qr"></div>
 
   <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
     const BASE_W = 1011;
     const BASE_H = 638;
 
@@ -531,12 +612,11 @@
       }
     ];
 
-    // GitHub-এ আপলোড করা ছবিগুলো ডিফল্ট হিসেবে লোড করার ফাংশন
+    // Load Default GitHub Assets
     function loadDefaultAssets() {
       const savedFront = localStorage.getItem('agri_front_tpl');
       const savedBack = localStorage.getItem('agri_back_tpl');
 
-      // ১. Front Template লোড (ব্রাউজারে সেভ করা না থাকলে GitHub-এর front.png নেবে)
       if (!savedFront) {
         const fImg = new Image();
         fImg.crossOrigin = "anonymous";
@@ -547,7 +627,6 @@
         fImg.src = './front.png';
       }
 
-      // ২. Back Template লোড (ব্রাউজারে সেভ করা না থাকলে GitHub-এর back.png নেবে)
       if (!savedBack) {
         const bImg = new Image();
         bImg.crossOrigin = "anonymous";
@@ -558,7 +637,6 @@
         bImg.src = './back.png';
       }
 
-      // ৩. Default Customer Photo লোড (GitHub-এর photo.png)
       const pImg = new Image();
       pImg.crossOrigin = "anonymous";
       pImg.onload = () => {
@@ -568,24 +646,468 @@
       pImg.src = './photo.png';
     }
 
-    // Auto-slash formatting for Date of Birth (DD/MM/YYYY)
+    // =========================================================================
+    // DRAG & DROP + BROWSE PDF HANDLERS
+    // =========================================================================
+    const pdfDropZone = document.getElementById('pdfDropZone');
+    const farmerPdfInput = document.getElementById('farmerPdfInput');
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+      pdfDropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, false);
+    });
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+      pdfDropZone.addEventListener(eventName, () => {
+        pdfDropZone.classList.add('drag-over');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      pdfDropZone.addEventListener(eventName, () => {
+        pdfDropZone.classList.remove('drag-over');
+      }, false);
+    });
+
+    pdfDropZone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) {
+        processFarmerPdfFile(files[0]);
+      }
+    }, false);
+
+    farmerPdfInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        processFarmerPdfFile(e.target.files[0]);
+      }
+    });
+
+    async function processFarmerPdfFile(file) {
+      if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+        alert('অনুগ্রহ করে শুধুমাত্র PDF ফাইল আপলোড করুন।');
+        return;
+      }
+
+      document.getElementById('pdfFileName').textContent = 'Selected: ' + file.name;
+      const statusEl = document.getElementById('pdfStatus');
+      const ocrProgressEl = document.getElementById('ocrProgress');
+      statusEl.textContent = 'Processing PDF...';
+      statusEl.style.background = '#fef08a';
+      statusEl.style.color = '#854d0e';
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const page1 = await pdf.getPage(1);
+        const viewport1 = page1.getViewport({ scale: 1.0 });
+
+        // Step 1: Try extracting embedded text items first
+        const textContent = await page1.getTextContent();
+        let items = textContent.items
+          .map(it => ({
+            str: it.str.trim(),
+            x: it.transform[4],
+            y: viewport1.height - it.transform[5],
+            w: it.width || 0
+          }))
+          .filter(it => it.str.length > 0);
+
+        // Step 2: Render high-resolution canvas of Page 1 (needed for Photo & OCR fallback)
+        const renderScale = 2.8;
+        const hiViewport = page1.getViewport({ scale: renderScale });
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = hiViewport.width;
+        pageCanvas.height = hiViewport.height;
+        const pageCtx = pageCanvas.getContext('2d');
+        await page1.render({ canvasContext: pageCtx, viewport: hiViewport }).promise;
+
+        // Extract Customer Photo first
+        await extractCustomerPhoto(page1, items, viewport1, pageCanvas, renderScale);
+
+        // Step 3: Check if PDF had real text or if it's an Image/Scanned PDF
+        const rawCombined = items.map(i => i.str).join(' ');
+        const hasReadableText = /Farmer|Name|Gender|Mobile|Address|State/i.test(rawCombined) && rawCombined.length > 80;
+
+        if (hasReadableText) {
+          items.sort((a, b) => (Math.abs(a.y - b.y) < 5 ? a.x - b.x : a.y - b.y));
+          extractFieldsFromItems(items, viewport1);
+        } else {
+          // Image-based / Scanned PDF -> Run Free Tesseract OCR on Page 1 Image!
+          ocrProgressEl.style.display = 'block';
+          ocrProgressEl.textContent = '⏳ ছবি থেকে টেক্সটে কনভার্ট (OCR) হচ্ছে... অনুগ্রহ করে ৫-১০ সেকেন্ড অপেক্ষা করুন।';
+
+          const ocrResult = await Tesseract.recognize(pageCanvas, 'eng', {
+            logger: m => {
+              if (m.status === 'recognizing text') {
+                const pct = Math.round((m.progress || 0) * 100);
+                ocrProgressEl.textContent = `⏳ পিডিএফ পড়া হচ্ছে (OCR): ${pct}% সম্পন্ন...`;
+              }
+            }
+          });
+
+          ocrProgressEl.style.display = 'none';
+
+          // Convert OCR words into positioned items (normalized to viewport1 coordinates)
+          const ocrItems = [];
+          if (ocrResult && ocrResult.data && ocrResult.data.words) {
+            ocrResult.data.words.forEach(w => {
+              const txt = (w.text || '').trim();
+              if (txt) {
+                ocrItems.push({
+                  str: txt,
+                  x: w.bbox.x0 / renderScale,
+                  y: w.bbox.y0 / renderScale,
+                  w: (w.bbox.x1 - w.bbox.x0) / renderScale
+                });
+              }
+            });
+          }
+
+          const ocrFullText = (ocrResult && ocrResult.data && ocrResult.data.text) ? ocrResult.data.text : '';
+          ocrItems.sort((a, b) => (Math.abs(a.y - b.y) < 6 ? a.x - b.x : a.y - b.y));
+          extractFieldsFromItems(ocrItems, viewport1, ocrFullText);
+        }
+
+        statusEl.textContent = 'Auto-Filled Successfully!';
+        statusEl.style.background = '#dcfce7';
+        statusEl.style.color = '#166534';
+        renderAll();
+      } catch (err) {
+        console.error('PDF/OCR Error:', err);
+        ocrProgressEl.style.display = 'none';
+        statusEl.textContent = 'Error Reading PDF';
+        statusEl.style.background = '#fee2e2';
+        statusEl.style.color = '#b91c1c';
+        alert('পিডিএফ পড়তে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      }
+    }
+
+    function extractFieldsFromItems(items, viewport, rawOcrText = '') {
+      // Group items into visual horizontal lines
+      const lines = [];
+      items.forEach(item => {
+        const line = lines.find(l => Math.abs(l.y - item.y) < 7);
+        if (line) {
+          line.items.push(item);
+        } else {
+          lines.push({ y: item.y, items: [item] });
+        }
+      });
+      lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
+
+      const lineTexts = lines.map(l => l.items.map(i => i.str).join(' '));
+      const fullStream = rawOcrText ? (lineTexts.join('\n') + '\n' + rawOcrText) : lineTexts.join('\n');
+
+      // 1. FARMER ID (10-14 digit number)
+      let farmerId = '';
+      const fidLineIdx = lineTexts.findIndex(t => /Farmer\s*ID/i.test(t));
+      if (fidLineIdx !== -1) {
+        for (let offset = 0; offset <= 3; offset++) {
+          if (lineTexts[fidLineIdx + offset]) {
+            const m = lineTexts[fidLineIdx + offset].match(/\b([0-9]{10,14})\b/);
+            if (m) {
+              farmerId = m[1];
+              break;
+            }
+          }
+        }
+      }
+      if (!farmerId) {
+        const m = fullStream.match(/Farmer\s*ID[\s:\n]*([0-9]{10,14})/i) || fullStream.match(/\b([0-9]{11,12})\b/);
+        if (m) farmerId = m[1];
+      }
+      if (farmerId) document.getElementById('farmerId').value = farmerId;
+
+      // 2. CUSTOMER NAME IN ENGLISH
+      let nameEn = '';
+      // Pattern 1: Direct regex after "Farmer Name as per Aadhaar in English"
+      const nameRegex1 = fullStream.match(/Farmer\s*Name\s*as\s*per\s*Aadhaar\s*in\s*English\s*[:\-]?\s*([A-Za-z][A-Za-z.\s]{2,40}?)(?=\s*(?:Farmer|Local|Language|Caste|Gender|\n|\|))/i);
+      if (nameRegex1 && nameRegex1[1].trim().length >= 3) {
+        nameEn = nameRegex1[1].trim();
+      }
+
+      // Pattern 2: Spatial search near "Aadhaar in English"
+      if (!nameEn) {
+        const nameLabel = items.find(i => /English/i.test(i.str) && i.y < viewport.height * 0.35);
+        if (nameLabel) {
+          const sameRowWords = items
+            .filter(i =>
+              Math.abs(i.y - nameLabel.y) < 12 &&
+              i.x > nameLabel.x + 15 &&
+              i.x < viewport.width * 0.58 &&
+              /^[A-Za-z.]+$/.test(i.str) &&
+              !/Farmer|Name|Local|Language/i.test(i.str)
+            )
+            .sort((a, b) => a.x - b.x)
+            .map(i => i.str)
+            .join(' ');
+          if (sameRowWords.length >= 3) nameEn = sameRowWords;
+        }
+      }
+
+      // Pattern 3: Bottom signature block ("Farmer Name" followed by English Name)
+      if (!nameEn) {
+        const sigMatch = fullStream.match(/Farmer\s*Name\s*\n+\s*([A-Za-z][A-Za-z.\s]{2,40})/i);
+        if (sigMatch) nameEn = sigMatch[1].trim();
+      }
+      if (nameEn) {
+        nameEn = nameEn.replace(/[^A-Za-z.\s]/g, '').replace(/\s+/g, ' ').trim();
+        if (nameEn.length >= 3) document.getElementById('nameEn').value = nameEn.toUpperCase();
+      }
+
+      // 3. DATE OF BIRTH (DD/MM/YYYY)
+      let dob = '';
+      const dobMatch = fullStream.match(/Date\s*of\s*Birth[\s:\-]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})/i) ||
+                       fullStream.match(/\b([0-9]{2}\/[0-9]{2}\/(?:19|20)[0-9]{2})\b/);
+      if (dobMatch) {
+        dob = dobMatch[1].replace(/-/g, '/').trim();
+        document.getElementById('dob').value = dob;
+      }
+
+      // 4. GENDER
+      const genderMatch = fullStream.match(/Gender[\s:\-]*\b(Male|Female|Other)\b/i) ||
+                          fullStream.match(/\b(Male|Female)\b/i);
+      if (genderMatch) {
+        const g = genderMatch[1].charAt(0).toUpperCase() + genderMatch[1].slice(1).toLowerCase();
+        document.getElementById('gender').value = g;
+      }
+
+      // 5. MOBILE NUMBER (10-digit starting with 6-9, ignoring 11-digit Farmer ID)
+      let mobile = '';
+      const mobMatch = fullStream.match(/Mobile\s*Number[\s:\-]*([6-9][0-9]{9})\b/i) ||
+                       fullStream.match(/(?<![0-9])([6-9][0-9]{9})(?![0-9])/);
+      if (mobMatch) {
+        mobile = mobMatch[1].trim();
+        document.getElementById('mobile').value = mobile;
+      }
+
+      // 6. ADDRESS IN ENGLISH
+      let baseAddr = '';
+      const addrMatch = fullStream.match(/Address\s*In\s*English[\s:\-]*([A-Za-z0-9,.\s\-]+?)(?=\s*(?:Farmer\s*type|Owner|Residential|Address\s*In\s*Local|\n))/i);
+      if (addrMatch && addrMatch[1].trim().length >= 4) {
+        baseAddr = addrMatch[1].replace(/\|/g, '').replace(/\s+/g, ' ').trim();
+      } else {
+        const addrLabel = items.find(i => /Address/i.test(i.str) && i.y > viewport.height * 0.22 && i.y < viewport.height * 0.45);
+        if (addrLabel) {
+          const addrWords = items
+            .filter(i =>
+              Math.abs(i.y - addrLabel.y) < 12 &&
+              i.x > addrLabel.x + 25 &&
+              i.x < viewport.width * 0.65 &&
+              !/In|English|Farmer|type|Owner/i.test(i.str)
+            )
+            .sort((a, b) => a.x - b.x)
+            .map(i => i.str)
+            .join(' ');
+          if (addrWords.length >= 4) baseAddr = addrWords;
+        }
+      }
+
+      // 7. LAND OWNERSHIP DETAILS TABLE
+      const stateHeader = items.find(i => /State/i.test(i.str) && i.y > viewport.height * 0.35);
+      const districtHeader = items.find(i => /District/i.test(i.str) && i.y > viewport.height * 0.35);
+      const subDistHeader = items.find(i => /Sub/i.test(i.str) && i.y > viewport.height * 0.35);
+      const villHeader = items.find(i => /Village/i.test(i.str) && i.y > viewport.height * 0.35);
+      const snoHeader = items.find(i => /^S$/i.test(i.str) || /No\./i.test(i.str));
+      const ssnoHeader = items.find(i => /S\/S/i.test(i.str));
+      const assignedHeader = items.find(i => /Assigned/i.test(i.str));
+      const tableFooter = items.find(i => /Total|Number\s*of\s*Lands/i.test(i.str));
+
+      const minY = stateHeader ? stateHeader.y + 14 : viewport.height * 0.44;
+      const maxY = tableFooter ? tableFooter.y - 4 : viewport.height * 0.92;
+
+      const tableItems = items.filter(i => i.y > minY && i.y < maxY);
+      const anchors = tableItems.filter(i => /^(Single|Joint)$/i.test(i.str));
+      const parsedLands = [];
+
+      if (anchors.length > 0) {
+        const W = viewport.width;
+        const xStateEnd = districtHeader ? districtHeader.x - 4 : W * 0.13;
+        const xDistEnd = subDistHeader ? subDistHeader.x - 4 : W * 0.21;
+        const xSubEnd = villHeader ? villHeader.x - 4 : W * 0.29;
+        const xVillEnd = snoHeader ? snoHeader.x - 4 : W * 0.39;
+        const xSnoEnd = ssnoHeader ? ssnoHeader.x - 4 : W * 0.46;
+        const xAssignedStart = assignedHeader ? assignedHeader.x - 14 : W * 0.80;
+
+        anchors.forEach((anc, idx) => {
+          const topBound = idx === 0 ? minY : (anchors[idx - 1].y + anc.y) / 2;
+          const botBound = idx === anchors.length - 1 ? maxY : (anc.y + anchors[idx + 1].y) / 2;
+
+          const rowItems = tableItems.filter(i => i.y >= topBound && i.y <= botBound);
+
+          const getCol = (x1, x2) => {
+            return rowItems
+              .filter(i => i.x >= x1 && i.x < x2)
+              .sort((a, b) => (Math.abs(a.y - b.y) < 5 ? a.x - b.x : a.y - b.y))
+              .map(i => i.str)
+              .join('')
+              .replace(/\|/g, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+          };
+
+          let state = getCol(0, xStateEnd).replace(/WESTBENGAL/i, 'WEST BENGAL') || 'WEST BENGAL';
+          let district = getCol(xStateEnd, xDistEnd).replace(/BANKURA/i, 'BANKURA') || 'BANKURA';
+          let taluka = getCol(xDistEnd, xSubEnd) || '';
+          let vill = getCol(xSubEnd, xVillEnd).replace(/Madanmohan\s*Pur/i, 'Madanmohan Pur') || '';
+          let khasra = getCol(xVillEnd, xSnoEnd).replace(/[^0-9A-Za-z\/\-]/g, '') || '•';
+
+          const areaItems = rowItems
+            .filter(i => i.x >= xAssignedStart)
+            .sort((a, b) => (Math.abs(a.y - b.y) < 5 ? a.x - b.x : a.y - b.y))
+            .map(i => i.str)
+            .join(' ');
+          const areaMatch = areaItems.match(/([0-9]+\.[0-9]+)/);
+          const area = areaMatch ? areaMatch[1] : '';
+
+          parsedLands.push({
+            state: state.toUpperCase(),
+            district: district.toUpperCase(),
+            taluka: taluka,
+            vill: vill,
+            khata: '•',
+            khasra: khasra,
+            area: area
+          });
+        });
+      } else {
+        // Fallback Regex parsing for Land Rows if OCR split columns differently
+        const landRegex = /(WEST\s*BENGAL)\s+([A-Z]+)\s+([A-Za-z]+)\s+([A-Za-z\s]+?)\s+([0-9]{2,6})\s+.*?(?:Single|Joint)\s+(?:Whole\s*Share|Part)\s+[0-9.,\s]+?([0-9]+\.[0-9]{4,6})/gi;
+        let match;
+        while ((match = landRegex.exec(fullStream)) !== null) {
+          parsedLands.push({
+            state: 'WEST BENGAL',
+            district: match[2].trim().toUpperCase(),
+            taluka: match[3].trim(),
+            vill: match[4].replace(/\s+/g, ' ').trim(),
+            khata: '•',
+            khasra: match[5].trim(),
+            area: match[6].trim()
+          });
+        }
+      }
+
+      if (parsedLands.length > 0) {
+        landRows = parsedLands;
+        renderLandInputs();
+
+        const first = parsedLands[0];
+        if (baseAddr) {
+          const upper = baseAddr.toUpperCase();
+          const addrList = [baseAddr];
+          if (first.state && !upper.includes(first.state)) addrList.push(first.state);
+          if (first.district && !upper.includes(first.district)) addrList.push(first.district);
+          if (first.taluka && !upper.includes(first.taluka.toUpperCase())) addrList.push(first.taluka);
+          if (first.vill && !upper.includes(first.vill.toUpperCase())) addrList.push(first.vill);
+          document.getElementById('address').value = addrList.join(', ');
+        }
+      } else if (baseAddr) {
+        document.getElementById('address').value = baseAddr;
+      }
+    }
+
+    // Smart Customer Photo Extraction from PDF Page 1
+    async function extractCustomerPhoto(page1, items, viewport1, pageCanvas, renderScale) {
+      // Method 1: Try extracting direct embedded portrait image from PDF Operator List
+      try {
+        const opList = await page1.getOperatorList();
+        const imgNames = [];
+        for (let i = 0; i < opList.fnArray.length; i++) {
+          if (opList.fnArray[i] === pdfjsLib.OPS.paintImageXObject ||
+              opList.fnArray[i] === pdfjsLib.OPS.paintInlineImageXObject) {
+            const name = opList.argsArray[i][0];
+            if (name && !imgNames.includes(name)) imgNames.push(name);
+          }
+        }
+
+        for (const name of imgNames) {
+          const imgObj = await new Promise((resolve) => {
+            page1.objs.get(name, (obj) => resolve(obj));
+          });
+          if (imgObj && imgObj.width && imgObj.height) {
+            const ratio = imgObj.width / imgObj.height;
+            // Portrait photo check (exclude full-page scan > 1000px wide or wide banners)
+            if (imgObj.width >= 70 && imgObj.width <= 800 && imgObj.height >= 80 && ratio >= 0.65 && ratio <= 1.05) {
+              const c = document.createElement('canvas');
+              c.width = imgObj.width;
+              c.height = imgObj.height;
+              const ctx = c.getContext('2d');
+              if (imgObj.bitmap) {
+                ctx.drawImage(imgObj.bitmap, 0, 0);
+                customerPhotoImg = c;
+                resetPhotoControls();
+                return;
+              } else if (imgObj.data) {
+                const imgData = ctx.createImageData(imgObj.width, imgObj.height);
+                const src = imgObj.data;
+                const dst = imgData.data;
+                if (src.length === imgObj.width * imgObj.height * 4) {
+                  dst.set(src);
+                } else if (src.length === imgObj.width * imgObj.height * 3) {
+                  for (let p = 0, q = 0; p < src.length; p += 3, q += 4) {
+                    dst[q] = src[p];
+                    dst[q + 1] = src[p + 1];
+                    dst[q + 2] = src[p + 2];
+                    dst[q + 3] = 255;
+                  }
+                }
+                ctx.putImageData(imgData, 0, 0);
+                customerPhotoImg = c;
+                resetPhotoControls();
+                return;
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Direct image object extraction fallback:', e);
+      }
+
+      // Method 2: Proportional High-Resolution Page Render & Exact Right-Side Photo Box Crop
+      const W = viewport1.width;
+      const H = viewport1.height;
+
+      const photoLabel = items.find(i => /Farmer\s*Photograph/i.test(i.str));
+      let cropX = W * 0.785;
+      let cropY = H * 0.115;
+      let cropW = W * 0.145;
+      let cropH = cropW * 1.24;
+
+      if (photoLabel) {
+        cropX = photoLabel.x - 2;
+        cropY = photoLabel.y + 6;
+        cropW = Math.max(photoLabel.w + 8, W * 0.138);
+        cropH = cropW * 1.24;
+      }
+
+      const sx = Math.max(0, Math.round(cropX * renderScale));
+      const sy = Math.max(0, Math.round(cropY * renderScale));
+      const sw = Math.min(pageCanvas.width - sx, Math.round(cropW * renderScale));
+      const sh = Math.min(pageCanvas.height - sy, Math.round(cropH * renderScale));
+
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = sw;
+      cropCanvas.height = sh;
+      cropCanvas.getContext('2d').drawImage(pageCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      customerPhotoImg = cropCanvas;
+      resetPhotoControls();
+    }
+
+    // =========================================================================
+
     function handleDobInput(el) {
       let digits = el.value.replace(/\D/g, '').slice(0, 8);
       let formatted = '';
-      if (digits.length > 0) {
-        formatted += digits.substring(0, 2);
-      }
-      if (digits.length >= 3) {
-        formatted += '/' + digits.substring(2, 4);
-      }
-      if (digits.length >= 5) {
-        formatted += '/' + digits.substring(4, 8);
-      }
+      if (digits.length > 0) formatted += digits.substring(0, 2);
+      if (digits.length >= 3) formatted += '/' + digits.substring(2, 4);
+      if (digits.length >= 5) formatted += '/' + digits.substring(4, 8);
       el.value = formatted;
       renderAll();
     }
 
-    // Format Aadhaar strictly into XXXX XXXX XXXX (supports X or digits)
     function formatAadhaar444(raw) {
       const cleaned = raw.replace(/[^0-9xX]/g, '').toUpperCase().slice(0, 12);
       const parts = cleaned.match(/.{1,4}/g);
@@ -868,14 +1390,14 @@
 
     function addLandRow() {
       const last = landRows[landRows.length - 1] || {
-        state: 'WEST BENGAL', district: 'BANKURA', taluka: '', vill: '', khata: '', khasra: '', area: ''
+        state: 'WEST BENGAL', district: 'BANKURA', taluka: '', vill: '', khata: '•', khasra: '', area: ''
       };
       landRows.push({
         state: last.state,
         district: last.district,
         taluka: last.taluka,
         vill: last.vill,
-        khata: '',
+        khata: '•',
         khasra: '',
         area: ''
       });
@@ -936,12 +1458,10 @@ Address: ${address}`;
 
       ctx.clearRect(0, 0, W, H);
 
-      // 1. Background Template
       if (frontBgImg) {
         ctx.drawImage(frontBgImg, 0, 0, W, H);
       }
 
-      // 2. Customer Photo Box
       const photoX = PHOTO_BOX.x * scale;
       const photoY = PHOTO_BOX.y * scale;
       const photoW = PHOTO_BOX.w * scale;
@@ -993,7 +1513,6 @@ Address: ${address}`;
         }
       }
 
-      // 3. Customer Text Details
       const textX = 285 * scale;
       const nameEn = document.getElementById('nameEn').value.trim().toUpperCase();
       const dob = document.getElementById('dob').value.trim();
@@ -1021,12 +1540,10 @@ Address: ${address}`;
       ctx.fillText(`Mobile: ${mobile}`, textX, 344 * scale);
       ctx.fillText(`Aadhaar: ${aadhaar}`, textX, 391 * scale);
 
-      // 4. Larger Solid Farmer ID
       ctx.font = `800 ${41 * scale}px 'Poppins', sans-serif`;
       ctx.fillStyle = '#0d5224';
       ctx.fillText(`Farmer ID : ${farmerId}`, 175 * scale, 475 * scale);
 
-      // 5. QR Code
       const qrSize = 212 * scale;
       const qrX = 755 * scale;
       const qrY = 195 * scale;
@@ -1084,7 +1601,7 @@ Address: ${address}`;
 
       const tableX = 36 * scale;
       const tableY = lastAddrY + 18 * scale;
-      const rowH = 34 * scale;
+      const rowH = landRows.length > 5 ? 28 * scale : 34 * scale;
 
       const cols = [
         { header: 'State', key: 'state', width: 175 * scale },
@@ -1123,7 +1640,7 @@ Address: ${address}`;
           ctx.strokeRect(x, y, col.width, rowH);
 
           ctx.fillStyle = '#111827';
-          let fontSize = 16.5 * scale;
+          let fontSize = (landRows.length > 5 ? 14.5 : 16.5) * scale;
           ctx.font = `600 ${fontSize}px 'Poppins', 'Noto Sans Bengali', sans-serif`;
 
           let val = (row[col.key] || '').toString();
@@ -1174,7 +1691,6 @@ Address: ${address}`;
       document.body.removeChild(a);
     }
 
-    // Clean PDF Export without any extra labels/headings
     function downloadPDF() {
       const { jsPDF } = window.jspdf;
       const dpi = parseInt(document.getElementById('dpiSelect').value, 10);
@@ -1200,7 +1716,6 @@ Address: ${address}`;
         const pageW = 210;
         const startX = (pageW - cardW) / 2;
 
-        // Pure Front & Back cards only (no extra text labels)
         pdf.addImage(frontData, 'PNG', startX, 15, cardW, cardH);
         pdf.addImage(backData, 'PNG', startX, 77, cardW, cardH);
 
